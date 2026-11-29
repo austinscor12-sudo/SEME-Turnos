@@ -22,11 +22,18 @@ const PASOS = [
   { id: 'datos', label: 'Tus datos' },
 ];
 
-const CLAVE_CLIENTE = 'turnero:cliente';
+const CLAVE_CLIENTE = 'seme_turnos:cliente';
 const recordado = () => {
   try { return JSON.parse(localStorage.getItem(CLAVE_CLIENTE)) || { nombre: '', telefono: '' }; } catch { return { nombre: '', telefono: '' }; }
 };
 const recordar = (c) => { try { localStorage.setItem(CLAVE_CLIENTE, JSON.stringify(c)); } catch { /* modo privado */ } };
+
+const pieLegal = html`
+  <p class="pie-pub">
+    Agenda online con <a href="/" data-link>${APP_NAME}</a> ·
+    <a href="/terminos" data-link>Términos</a> ·
+    <a href="/privacidad" data-link>Privacidad</a>
+  </p>`;
 
 export default async function reservaView({ params, outlet }) {
   mount(outlet, loader);
@@ -48,7 +55,7 @@ export default async function reservaView({ params, outlet }) {
     </header>`;
 
   if (!sub.operativo) {
-    mount(outlet, html`<div class="pub">${cabecera}<div class="empty"><strong>Por ahora no tomamos turnos online</strong><span>Escribinos por WhatsApp y te agendamos.</span></div></div>`);
+    mount(outlet, html`<div class="pub">${cabecera}<div class="empty"><strong>Por ahora no tomamos turnos online</strong><span>Escribinos por WhatsApp y te agendamos.</span></div>${pieLegal}</div>`);
     return restaurarTema;
   }
 
@@ -133,6 +140,9 @@ export default async function reservaView({ params, outlet }) {
       <div class="field"><label for="telefono">Teléfono / WhatsApp</label><input class="input" id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="3794 123456" value="${st.cliente.telefono}" maxlength="25" />
         <span class="hint">Sin 0 ni 15. Lo usamos solo para confirmar tu turno.</span></div>
       <p class="form-error" style="padding:0 0 10px" role="alert">${st.error}</p>
+      <p class="muted small" style="margin:0 0 12px;line-height:1.45;">
+        Al confirmar aceptás los <a href="/terminos" target="_blank" rel="noopener">Términos de Uso</a> y la <a href="/privacidad" target="_blank" rel="noopener">Política de Privacidad</a>.
+      </p>
       <button class="btn btn-primary btn-block" type="submit" ${si(st.enviando, 'disabled')}>${st.enviando ? 'Reservando…' : 'Confirmar turno'}</button>
     </form>`;
 
@@ -155,7 +165,8 @@ export default async function reservaView({ params, outlet }) {
         ${negocio.whatsapp ? html`<a class="btn btn-secondary" href="${waLink(negocio.whatsapp, msg)}" target="_blank" rel="noopener">${icono('phone')}Avisar por WhatsApp</a>` : ''}
         <button class="btn btn-ghost" type="button" data-action="otro">Reservar otro turno</button>
       </div>
-    </div>`;
+    </div>
+    ${pieLegal}`;
   };
 
   function render() {
@@ -183,7 +194,7 @@ export default async function reservaView({ params, outlet }) {
           ${st.paso === 'fecha' ? html`<button class="btn btn-primary" type="button" data-action="seguir" ${si(st.hora === null, 'disabled')}>Continuar</button>` : ''}
         </div>
       </section>
-      <p class="pie-pub">Agenda online con ${APP_NAME}</p>`);
+      ${pieLegal}`);
   }
 
   async function cargarDia(fecha) {
