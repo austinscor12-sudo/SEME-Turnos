@@ -6,7 +6,6 @@ import { horariosLibresMulti, profesionalTrabajaEl } from '../../services/dispon
 import { fechaLarga, hoyISO, minAHora, partesFecha, sumarDias } from '../../utils/fechas.js';
 import { duracionTexto, iniciales, moneda } from '../../utils/format.js';
 import { waLink } from '../../utils/whatsapp.js';
-import { descargarICS } from '../../utils/ics.js';
 import { aplicarTema } from '../../utils/tema.js';
 import { mensajeError } from '../../utils/errores.js';
 import { validarNombre, validarTelefono } from '../../utils/validators.js';
@@ -161,8 +160,7 @@ export default async function reservaView({ params, outlet }) {
         <div><dt>Precio</dt><dd>${moneda(t.servicio.precio)}</dd></div>
       </dl>
       <div class="stack">
-        <button class="btn btn-primary" type="button" data-action="ics">${icono('calendar')}Agregar al calendario</button>
-        ${negocio.whatsapp ? html`<a class="btn btn-secondary" href="${waLink(negocio.whatsapp, msg)}" target="_blank" rel="noopener">${icono('phone')}Avisar por WhatsApp</a>` : ''}
+        ${negocio.whatsapp ? html`<a class="btn btn-primary" href="${waLink(negocio.whatsapp, msg)}" target="_blank" rel="noopener">${icono('phone')}Avisar por WhatsApp</a>` : ''}
         <button class="btn btn-ghost" type="button" data-action="otro">Reservar otro turno</button>
       </div>
     </div>
@@ -275,15 +273,6 @@ export default async function reservaView({ params, outlet }) {
       case 'otro':
         Object.assign(st, { paso: 'servicio', servicio: null, profId: null, fecha: null, hora: null, listo: null });
         render(); break;
-      case 'ics': {
-        const t = st.listo;
-        descargarICS({
-          titulo: `${t.servicio.nombre} en ${negocio.nombre}`, fecha: t.fecha, inicioMin: t.inicioMin,
-          finMin: t.inicioMin + t.servicio.duracionMin, lugar: negocio.direccion || '',
-          descripcion: `Turno con ${profNombre(t.profId)}`,
-        });
-        break;
-      }
       default:
     }
   });
