@@ -188,7 +188,7 @@ export default async function reservaView({ params, outlet }) {
         ${resumen.length ? html`<div class="resumen">${resumen.map((r) => html`<span class="chip">${r}</span>`)}</div>` : ''}
         ${cuerpo}
         <div class="acciones-paso">
-          ${idx > 0 ? html`<button class="btn btn-ghost" type="button" data-action="atras">${icono('chevronL')}Volver</button>` : '<span></span>'}
+          ${idx > 0 ? html`<button class="btn btn-ghost" type="button" data-action="atras">${icono('chevronL')}Volver</button>` : html`<span></span>`}
           ${st.paso === 'fecha' ? html`<button class="btn btn-primary" type="button" data-action="seguir" ${si(st.hora === null, 'disabled')}>Continuar</button>` : ''}
         </div>
       </section>
