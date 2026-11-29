@@ -6,6 +6,7 @@ import './styles/panel.css';
 import { initSession, getSession } from './core/session.js';
 import { route, startRouter } from './core/router.js';
 import { loader, mount } from './utils/dom.js';
+import { iniciarPWA } from './utils/pwa.js';
 
 import landing from './views/landing.js';
 import loginView from './views/login.js';
@@ -15,6 +16,8 @@ import reservaView from './views/cliente/reserva.js';
 import panelView from './views/panel/layout.js';
 import adminView from './views/admin/admin.js';
 import { noEncontrada } from './views/mensajes.js';
+
+iniciarPWA();
 
 // Guards: devuelven la ruta a la que redirigir, o null si se puede pasar.
 const soloDueno = () => {

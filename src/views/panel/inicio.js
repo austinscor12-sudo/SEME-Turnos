@@ -1,13 +1,13 @@
-import { html, mount, delegar } from '../../utils/dom.js';
+import { html, mount, delegar, copiar } from '../../utils/dom.js';
 import { observarTurnosDia } from '../../services/turnos.js';
 import { fechaCompleta, fechaLarga, hoyISO, minAHora, minutosAhora } from '../../utils/fechas.js';
 import { moneda } from '../../utils/format.js';
-import { copiar } from '../../utils/dom.js';
 import { waLink } from '../../utils/whatsapp.js';
 import { ADMIN_WHATSAPP, LINK_PAGO } from '../../config/constants.js';
 import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
 import { mensajeError } from '../../utils/errores.js';
+import { esAppInstalada, instalarApp, onCambioPWA } from '../../utils/pwa.js';
 
 export default function inicio({ el, negocio, sub }) {
   const hoy = hoyISO();
@@ -22,8 +22,13 @@ export default function inicio({ el, negocio, sub }) {
     const ausentes = turnos.filter((t) => t.estado === 'ausente').length;
 
     mount(el, html`
-      <div class="page-head"><div><h1>Hoy</h1><p>${fechaLarga(hoy)}</p></div>
-        <a class="btn btn-primary" href="/panel/agenda" data-link>${icono('calendar')}Ir a la agenda</a></div>
+      <div class="page-head">
+        <div><h1>Hoy</h1><p>${fechaLarga(hoy)}</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${!esAppInstalada() ? html`<button class="btn btn-secondary" type="button" data-action="instalar">Instalar app</button>` : ''}
+          <a class="btn btn-primary" href="/panel/agenda" data-link>${icono('calendar')}Ir a la agenda</a>
+        </div>
+      </div>
 
       ${sub.estado === 'por-vencer' ? html`<div class="bloque bloque-aviso">
         <h2>Tu suscripción vence ${sub.dias <= 0 ? 'hoy' : `en ${sub.dias} ${sub.dias === 1 ? 'día' : 'días'}`}</h2>
@@ -60,8 +65,15 @@ export default function inicio({ el, negocio, sub }) {
 
   pintar();
   const unsub = observarTurnosDia(negocio.id, hoy, (t) => { turnos = t; pintar(); }, (e) => toast(mensajeError(e), 'error'));
+  const offPwa = onCambioPWA(pintar);
   const off = delegar(el, 'click', async (a) => {
     if (a === 'copiar') toast((await copiar(link)) ? 'Link copiado' : 'No se pudo copiar', 'ok');
+    if (a === 'instalar') {
+      const res = await instalarApp();
+      if (res === 'aceptada') toast('App instalada en tu pantalla de inicio', 'ok');
+      else if (res === 'ios') toast('En iPhone: tocá Compartir (↑) y elegí "Agregar a inicio"', 'ok');
+      else if (res === 'manual') toast('Abrí el menú del navegador (⋮) y tocá "Instalar aplicación"', 'ok');
+    }
   });
-  return () => { unsub(); off(); };
+  return () => { unsub(); off(); offPwa(); };
 }
