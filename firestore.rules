@@ -1,0 +1,111 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(nid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/negocios/$(nid)).data.ownerUid == request.auth.uid;
+    }
+
+    // Un negocio acepta reservas solo si está activo y su suscripción no venció.
+    function operativo(nid) {
+      let n = get(/databases/$(database)/documents/negocios/$(nid)).data;
+      return n.estado == 'activo' && n.vencimiento > request.time;
+    }
+
+    function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    function ocupadoValido(oid, d) {
+      return d.keys().hasOnly(['profesionalId', 'fecha', 'slotMin', 'turnoId'])
+        && d.keys().hasAll(['profesionalId', 'fecha', 'slotMin', 'turnoId'])
+        && texto(d.profesionalId, 1, 40)
+        && texto(d.fecha, 10, 10)
+        && d.slotMin is int && d.slotMin >= 0 && d.slotMin < 1440
+        && texto(d.turnoId, 1, 40)
+        && oid == d.profesionalId + '_' + d.fecha + '_' + string(d.slotMin);
+    }
+
+    function turnoValido(d) {
+      return d.keys().hasOnly([
+          'servicioId', 'servicioNombre', 'precio', 'duracionMin', 'profesionalId', 'profesionalNombre',
+          'fecha', 'inicioMin', 'finMin', 'clienteNombre', 'clienteTelefono', 'estado', 'origen',
+          'ocupadosIds', 'creadoEn'
+        ])
+        && d.keys().hasAll([
+          'servicioId', 'servicioNombre', 'precio', 'duracionMin', 'profesionalId', 'profesionalNombre',
+          'fecha', 'inicioMin', 'finMin', 'clienteNombre', 'clienteTelefono', 'estado', 'origen',
+          'ocupadosIds', 'creadoEn'
+        ])
+        && d.estado == 'confirmado'
+        && d.origen in ['web', 'panel']
+        && texto(d.servicioId, 1, 40) && texto(d.servicioNombre, 1, 80)
+        && texto(d.profesionalId, 1, 40) && texto(d.profesionalNombre, 1, 80)
+        && texto(d.clienteNombre, 2, 80) && texto(d.clienteTelefono, 8, 25)
+        && texto(d.fecha, 10, 10)
+        && d.precio is number && d.precio >= 0
+        && d.duracionMin is int && d.duracionMin > 0 && d.duracionMin <= 600
+        && d.inicioMin is int && d.finMin is int && d.finMin > d.inicioMin && d.finMin <= 1440
+        && d.ocupadosIds is list && d.ocupadosIds.size() >= 1 && d.ocupadosIds.size() <= 40
+        && d.creadoEn == request.time;
+    }
+
+    // ---------- administradores y perfiles ----------
+    // Para dar de alta un admin: crear a mano el doc admins/{uid} desde la consola de Firebase.
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // ---------- negocios ----------
+    match /negocios/{nid} {
+      allow get: if true;        // la página pública necesita leer el negocio por su link
+      allow list: if isAdmin();  // nadie puede listar todos los negocios
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isOwner(nid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                 'nombre', 'rubro', 'whatsapp', 'direccion', 'descripcion',
+                 'colorPrimario', 'config', 'diasCerrados'
+               ]));
+
+      match /servicios/{sid} {
+        allow read: if true;
+        allow write: if isAdmin() || isOwner(nid);
+      }
+
+      match /profesionales/{pid} {
+        allow read: if true;
+        allow write: if isAdmin() || isOwner(nid);
+      }
+
+      // Casilleros ocupados: públicos (no contienen datos personales).
+      // Solo se pueden crear (nunca pisar) => evita dobles reservas.
+      match /ocupados/{oid} {
+        allow read: if true;
+        allow create: if operativo(nid) && ocupadoValido(oid, request.resource.data);
+        allow update: if false;
+        allow delete: if isAdmin() || isOwner(nid);
+      }
+
+      // Turnos: contienen nombre y teléfono => solo los ve el dueño del negocio.
+      match /turnos/{tid} {
+        allow read: if isAdmin() || isOwner(nid);
+        allow create: if operativo(nid) && turnoValido(request.resource.data);
+        allow update, delete: if isAdmin() || isOwner(nid);
+      }
+    }
+  }
+}
