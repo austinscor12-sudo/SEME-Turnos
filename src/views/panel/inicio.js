@@ -8,6 +8,7 @@ import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
 import { mensajeError } from '../../utils/errores.js';
 import { esAppInstalada, instalarApp, onCambioPWA } from '../../utils/pwa.js';
+import { descargarQR } from '../../utils/qr.js';
 
 export default function inicio({ el, negocio, sub }) {
   const hoy = hoyISO();
@@ -53,11 +54,12 @@ export default function inicio({ el, negocio, sub }) {
           : html`<p class="muted">No quedan turnos por atender hoy.</p>`}
       </section>
 
-      <section class="bloque"><h2>Tu link de reservas</h2>
-        <p class="muted" style="margin-bottom:12px">Ponelo en tu bio de Instagram, en el estado de WhatsApp o imprimilo en el local.</p>
+      <section class="bloque"><h2>Tu link de reservas y QR</h2>
+        <p class="muted" style="margin-bottom:12px">Ponelo en tu bio de Instagram, en el estado de WhatsApp o descargá el QR permanente para imprimir en el local.</p>
         <div class="link-box"><code>${link}</code>
           <button class="btn btn-secondary btn-sm" type="button" data-action="copiar">${icono('copy', 16)}Copiar</button>
           <a class="btn btn-secondary btn-sm" href="https://wa.me/?text=${encodeURIComponent(`Reservá tu turno en ${negocio.nombre}: ${link}`)}" target="_blank" rel="noopener">${icono('phone', 16)}Compartir</a>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="qr">Descargar QR</button>
         </div></section>
 
       <p class="muted small">Suscripción activa hasta el ${fechaCompleta(sub.vence)}.</p>`);
@@ -68,6 +70,14 @@ export default function inicio({ el, negocio, sub }) {
   const offPwa = onCambioPWA(pintar);
   const off = delegar(el, 'click', async (a) => {
     if (a === 'copiar') toast((await copiar(link)) ? 'Link copiado' : 'No se pudo copiar', 'ok');
+    if (a === 'qr') {
+      try {
+        await descargarQR({ negocio, url: link });
+        toast('QR descargado listo para imprimir', 'ok');
+      } catch (err) {
+        toast(mensajeError(err), 'error');
+      }
+    }
     if (a === 'instalar') {
       const res = await instalarApp();
       if (res === 'aceptada') toast('App instalada en tu pantalla de inicio', 'ok');

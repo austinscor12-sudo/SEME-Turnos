@@ -1,12 +1,15 @@
 import { html, mount, delegar, $, copiar, si } from '../../utils/dom.js';
 import { actualizarNegocio } from '../../services/negocios.js';
-import { recargar } from '../../core/router.js';
+import { logout } from '../../services/auth.js';
+import { refrescarSesion } from '../../core/session.js';
+import { navigate, recargar } from '../../core/router.js';
 import { fechaLarga, hoyISO } from '../../utils/fechas.js';
 import { validarColor } from '../../utils/validators.js';
 import { mensajeError } from '../../utils/errores.js';
 import { COLOR_DEFAULT } from '../../config/constants.js';
 import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
+import { descargarQR } from '../../utils/qr.js';
 
 const COLORES = ['#136f63', '#1d4ed8', '#7c3aed', '#be185d', '#c2410c', '#15803d', '#0f172a', '#a16207'];
 
@@ -56,8 +59,18 @@ export default function ajustes({ el, negocio }) {
         <button class="btn btn-primary" type="submit" id="guardar">Guardar cambios</button>
       </form>
 
-      <section class="bloque" style="margin-top:24px"><h2>Tu link de reservas</h2>
-        <div class="link-box"><code>${link}</code><button class="btn btn-secondary btn-sm" type="button" data-action="copiar">${icono('copy', 16)}Copiar</button></div></section>`);
+      <section class="bloque" style="margin-top:24px"><h2>Tu link de reservas y QR</h2>
+        <div class="link-box"><code>${link}</code>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="copiar">${icono('copy', 16)}Copiar</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="qr">Descargar QR</button>
+        </div></section>
+
+      <section class="bloque"><h2>Cuenta y página</h2>
+        <p class="muted" style="margin-bottom:12px">Abrí tu página pública como la ven tus clientes o cerrá sesión en este dispositivo.</p>
+        <div class="link-box">
+          <a class="btn btn-secondary" href="/${negocio.id}" target="_blank" rel="noopener">${icono('external', 16)}Ver mi página</a>
+          <button class="btn btn-ghost" type="button" data-action="salir">${icono('logout', 16)}Cerrar sesión</button>
+        </div></section>`);
 
     // Repintar reconstruye el formulario: conservamos lo que ya se tipeó.
     if (previo) {
@@ -71,11 +84,24 @@ export default function ajustes({ el, negocio }) {
   const off = delegar(el, 'click', async (accion, t) => {
     if (accion === 'color') { $('#color').value = t.dataset.color; }
     if (accion === 'copiar') toast((await copiar(link)) ? 'Link copiado' : 'No se pudo copiar');
+    if (accion === 'qr') {
+      try {
+        await descargarQR({ negocio, url: link });
+        toast('QR descargado listo para imprimir', 'ok');
+      } catch (err) {
+        toast(mensajeError(err), 'error');
+      }
+    }
     if (accion === 'cerrar-dia') {
       const v = $('#nuevo-cerrado').value;
       if (v && !cerrados.includes(v)) { cerrados = [...cerrados, v].sort(); pintar(); }
     }
     if (accion === 'abrir-dia') { cerrados = cerrados.filter((d) => d !== t.dataset.fecha); pintar(); }
+    if (accion === 'salir') {
+      await logout();
+      await refrescarSesion();
+      navigate('/login', { replace: true });
+    }
   });
 
   const onSubmit = async (e) => {
