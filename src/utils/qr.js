@@ -11,6 +11,16 @@ function rectRedondeado(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function cargarImg(src) {
+  return new Promise((resolve) => {
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 function dibujarTextoAjustado(ctx, texto, x, y, maxWidth, lineHeight) {
   const palabras = texto.split(' ');
   const lineas = [];
@@ -35,71 +45,82 @@ function dibujarTextoAjustado(ctx, texto, x, y, maxWidth, lineHeight) {
 
 export async function descargarQR({ negocio, url }) {
   const color = negocio.colorPrimario || COLOR_DEFAULT;
-  const qrCanvas = document.createElement('canvas');
-  await QRCode.toCanvas(qrCanvas, url, {
-    width: 440,
-    margin: 1,
-    errorCorrectionLevel: 'M',
-    color: { dark: '#0f172a', light: '#ffffff' },
-  });
+  const [qrCanvas, logoImg] = await Promise.all([
+    (async () => {
+      const c = document.createElement('canvas');
+      await QRCode.toCanvas(c, url, {
+        width: 420,
+        margin: 1,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0f172a', light: '#ffffff' },
+      });
+      return c;
+    })(),
+    cargarImg(negocio.logoUrl),
+  ]);
 
   const W = 720;
-  const H = 920;
+  const H = logoImg ? 980 : 920;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Fondo blanco limpio
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
-  // Franja superior con el color del negocio
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, W, 24);
 
-  // Nombre del negocio
+  let cursorY = 96;
+  if (logoImg) {
+    const logoSize = 96;
+    const lx = (W - logoSize) / 2;
+    const ly = 48;
+    ctx.save();
+    rectRedondeado(ctx, lx, ly, logoSize, logoSize, 24);
+    ctx.clip();
+    ctx.drawImage(logoImg, lx, ly, logoSize, logoSize);
+    ctx.restore();
+    cursorY = 192;
+  }
+
   ctx.fillStyle = '#0f172a';
   ctx.textAlign = 'center';
-  ctx.font = '700 44px system-ui, -apple-system, Segoe UI, sans-serif';
-  const cantLineas = dibujarTextoAjustado(ctx, negocio.nombre, W / 2, 108, W - 96, 52);
+  ctx.font = '700 42px system-ui, -apple-system, Segoe UI, sans-serif';
+  const cantLineas = dibujarTextoAjustado(ctx, negocio.nombre, W / 2, cursorY, W - 96, 50);
 
-  // Subtítulo
-  const subY = cantLineas > 1 ? 205 : 162;
+  const subY = cursorY + (cantLineas > 1 ? 94 : 48);
   ctx.fillStyle = '#475569';
-  ctx.font = '500 26px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.font = '500 25px system-ui, -apple-system, Segoe UI, sans-serif';
   ctx.fillText('Escaneá el QR y reservá tu turno online', W / 2, subY);
 
-  // Marco del QR
-  const boxSize = 500;
+  const boxSize = 480;
   const boxX = (W - boxSize) / 2;
-  const boxY = subY + 46;
+  const boxY = subY + 42;
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 4;
   rectRedondeado(ctx, boxX, boxY, boxSize, boxSize, 32);
   ctx.stroke();
 
-  ctx.drawImage(qrCanvas, boxX + 30, boxY + 30, 440, 440);
+  ctx.drawImage(qrCanvas, boxX + 30, boxY + 30, 420, 420);
 
-  // Pastilla con el link fijo
   const linkCorto = url.replace(/^https?:\/\//, '');
-  const pillY = boxY + boxSize + 36;
+  const pillY = boxY + boxSize + 34;
   ctx.fillStyle = '#f1f5f9';
-  rectRedondeado(ctx, 70, pillY, W - 140, 58, 16);
+  rectRedondeado(ctx, 70, pillY, W - 140, 56, 16);
   ctx.fill();
 
   ctx.fillStyle = color;
-  ctx.font = '700 24px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillText(linkCorto, W / 2, pillY + 38);
+  ctx.font = '700 23px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillText(linkCorto, W / 2, pillY + 36);
 
-  // Pie
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 20px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillText(`Turnos 24/7 · ${APP_NAME}`, W / 2, H - 36);
+  ctx.fillText(`Turnos 24/7 · ${APP_NAME}`, W / 2, H - 32);
 
-  const dataUrl = canvas.toDataURL('image/png');
   const a = document.createElement('a');
-  a.href = dataUrl;
+  a.href = canvas.toDataURL('image/png');
   a.download = `qr-${negocio.id}.png`;
   document.body.append(a);
   a.click();

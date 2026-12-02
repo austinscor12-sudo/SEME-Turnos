@@ -10,26 +10,49 @@ import { COLOR_DEFAULT } from '../../config/constants.js';
 import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
 import { descargarQR } from '../../utils/qr.js';
+import { seleccionarImagen } from '../../utils/imagenes.js';
 
 const COLORES = ['#136f63', '#1d4ed8', '#7c3aed', '#be185d', '#c2410c', '#15803d', '#0f172a', '#a16207'];
 
 export default function ajustes({ el, negocio }) {
   const link = `${location.origin}/${negocio.id}`;
   let cerrados = [...negocio.diasCerrados].sort();
+  let logoUrl = negocio.logoUrl || '';
+  let portadaUrl = negocio.portadaUrl || '';
 
   function pintar() {
     const c = negocio.config;
     const previo = $('#form') ? Object.fromEntries(new FormData($('#form')).entries()) : null;
     mount(el, html`
-      <div class="page-head"><div><h1>Ajustes</h1><p>Datos del negocio y reglas de reserva.</p></div></div>
+      <div class="page-head"><div><h1>Ajustes</h1><p>Datos del negocio, imágenes y reglas de reserva.</p></div></div>
       <form id="form" novalidate>
         <section class="bloque"><h2>Tu negocio</h2>
           <div class="field"><label for="nombre">Nombre</label><input class="input" id="nombre" name="nombre" maxlength="60" value="${negocio.nombre}" /></div>
-          <div class="field"><label for="descripcion">Descripción corta</label><textarea class="textarea" id="descripcion" name="descripcion" maxlength="200" placeholder="Cortes, barba y color en el centro de Corrientes.">${negocio.descripcion || ''}</textarea></div>
+          <div class="field"><label for="descripcion">Descripción corta</label><textarea class="textarea" id="descripcion" name="descripcion" maxlength="200" placeholder="Contá brevemente qué ofrecés o dónde estás ubicado.">${negocio.descripcion || ''}</textarea></div>
           <div class="row">
             <div class="field"><label for="whatsapp">WhatsApp del negocio</label><input class="input" id="whatsapp" name="whatsapp" type="tel" inputmode="tel" maxlength="25" value="${negocio.whatsapp || ''}" /><span class="hint">Sin 0 ni 15. Ej: 3794 123456</span></div>
             <div class="field"><label for="direccion">Dirección</label><input class="input" id="direccion" name="direccion" maxlength="120" value="${negocio.direccion || ''}" /></div>
           </div>
+
+          <div class="row">
+            <div class="field"><span class="label">Logo del negocio</span>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                ${logoUrl ? html`<img src="${logoUrl}" alt="Logo" style="width:54px;height:54px;border-radius:12px;object-fit:cover;border:1px solid var(--line)" />` : ''}
+                <button class="btn btn-secondary btn-sm" type="button" data-action="subir-logo">Elegir de galería</button>
+                ${logoUrl ? html`<button class="btn btn-ghost btn-sm" type="button" data-action="quitar-logo">Quitar</button>` : ''}
+              </div>
+              <span class="hint">Aparece en tu página y en tu cartel QR.</span>
+            </div>
+            <div class="field"><span class="label">Imagen de portada / fondo</span>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                ${portadaUrl ? html`<img src="${portadaUrl}" alt="Portada" style="width:96px;height:54px;border-radius:10px;object-fit:cover;border:1px solid var(--line)" />` : ''}
+                <button class="btn btn-secondary btn-sm" type="button" data-action="subir-portada">Elegir de galería</button>
+                ${portadaUrl ? html`<button class="btn btn-ghost btn-sm" type="button" data-action="quitar-portada">Quitar</button>` : ''}
+              </div>
+              <span class="hint">Banner superior en la pantalla de reservas.</span>
+            </div>
+          </div>
+
           <div class="field"><span class="label">Color de tu página</span>
             <div class="swatches">
               ${COLORES.map((col) => html`<button class="swatch" type="button" data-action="color" data-color="${col}" style="background:${col}" aria-label="Color ${col}"></button>`)}
@@ -72,7 +95,6 @@ export default function ajustes({ el, negocio }) {
           <button class="btn btn-ghost" type="button" data-action="salir">${icono('logout', 16)}Cerrar sesión</button>
         </div></section>`);
 
-    // Repintar reconstruye el formulario: conservamos lo que ya se tipeó.
     if (previo) {
       const f = $('#form');
       Object.entries(previo).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
@@ -82,26 +104,34 @@ export default function ajustes({ el, negocio }) {
   pintar();
 
   const off = delegar(el, 'click', async (accion, t) => {
-    if (accion === 'color') { $('#color').value = t.dataset.color; }
-    if (accion === 'copiar') toast((await copiar(link)) ? 'Link copiado' : 'No se pudo copiar');
-    if (accion === 'qr') {
-      try {
-        await descargarQR({ negocio, url: link });
-        toast('QR descargado listo para imprimir', 'ok');
-      } catch (err) {
-        toast(mensajeError(err), 'error');
+    try {
+      if (accion === 'color') { $('#color').value = t.dataset.color; }
+      if (accion === 'subir-logo') {
+        const img = await seleccionarImagen({ maxAncho: 320, maxAlto: 320, calidad: 0.84 });
+        if (img) { logoUrl = img; pintar(); }
       }
-    }
-    if (accion === 'cerrar-dia') {
-      const v = $('#nuevo-cerrado').value;
-      if (v && !cerrados.includes(v)) { cerrados = [...cerrados, v].sort(); pintar(); }
-    }
-    if (accion === 'abrir-dia') { cerrados = cerrados.filter((d) => d !== t.dataset.fecha); pintar(); }
-    if (accion === 'salir') {
-      await logout();
-      await refrescarSesion();
-      navigate('/login', { replace: true });
-    }
+      if (accion === 'quitar-logo') { logoUrl = ''; pintar(); }
+      if (accion === 'subir-portada') {
+        const img = await seleccionarImagen({ maxAncho: 960, maxAlto: 380, calidad: 0.8 });
+        if (img) { portadaUrl = img; pintar(); }
+      }
+      if (accion === 'quitar-portada') { portadaUrl = ''; pintar(); }
+      if (accion === 'copiar') toast((await copiar(link)) ? 'Link copiado' : 'No se pudo copiar');
+      if (accion === 'qr') {
+        await descargarQR({ negocio: { ...negocio, logoUrl }, url: link });
+        toast('QR descargado listo para imprimir', 'ok');
+      }
+      if (accion === 'cerrar-dia') {
+        const v = $('#nuevo-cerrado').value;
+        if (v && !cerrados.includes(v)) { cerrados = [...cerrados, v].sort(); pintar(); }
+      }
+      if (accion === 'abrir-dia') { cerrados = cerrados.filter((d) => d !== t.dataset.fecha); pintar(); }
+      if (accion === 'salir') {
+        await logout();
+        await refrescarSesion();
+        navigate('/login', { replace: true });
+      }
+    } catch (err) { toast(mensajeError(err), 'error'); }
   });
 
   const onSubmit = async (e) => {
@@ -121,6 +151,8 @@ export default function ajustes({ el, negocio }) {
         descripcion: f.descripcion.value.trim(),
         whatsapp: f.whatsapp.value.trim(),
         direccion: f.direccion.value.trim(),
+        logoUrl,
+        portadaUrl,
         colorPrimario: f.colorPrimario.value || COLOR_DEFAULT,
         config: {
           intervaloMin: Number(f.intervaloMin.value),

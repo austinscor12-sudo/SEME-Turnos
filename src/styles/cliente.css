@@ -82,3 +82,30 @@
 .auth-card { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 28px; }
 .auth-card h1 { font-size: 1.7rem; margin-bottom: 6px; }
 .auth-card > p { margin-bottom: 20px; color: var(--ink-2); }
+
+/* Portada, logo y fotos de servicios/equipo */
+.pub-cover { width: 100%; height: 150px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); }
+.pub-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pub-title-row { display: flex; align-items: center; gap: 14px; }
+.pub-logo { width: 62px; height: 62px; border-radius: 16px; object-fit: cover; border: 1px solid var(--line); flex: none; background: var(--surface); }
+.srv-thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); flex: none; }
+.avatar-img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); flex: none; }
+
+/* Detalles navideños de diciembre */
+.rubros-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.xmas-tag { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; vertical-align: middle; }
+.xmas-banner { display: inline-block; padding: 8px 14px; border-radius: 999px; font-size: .85rem; font-weight: 600; background: linear-gradient(90deg, #fef2f2, #ecfdf5); color: #065f46; border: 1px solid #a7f3d0; width: fit-content; }
+.snow-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.snow-layer span { position: absolute; top: -24px; color: #136f63; opacity: .22; font-size: 15px; animation: nieveCaer 11s linear infinite; }
+.snow-layer span:nth-child(1) { left: 8%; animation-duration: 10s; }
+.snow-layer span:nth-child(2) { left: 22%; animation-delay: 2s; color: #dc2626; }
+.snow-layer span:nth-child(3) { left: 37%; animation-delay: 4s; }
+.snow-layer span:nth-child(4) { left: 52%; animation-delay: 1s; color: #dc2626; }
+.snow-layer span:nth-child(5) { left: 66%; animation-delay: 5s; }
+.snow-layer span:nth-child(6) { left: 79%; animation-delay: 3s; color: #dc2626; }
+.snow-layer span:nth-child(7) { left: 90%; animation-delay: 6s; }
+.snow-layer span:nth-child(8) { left: 45%; animation-delay: 7s; }
+@keyframes nieveCaer {
+  0% { transform: translateY(-20px) rotate(0deg); }
+  100% { transform: translateY(105vh) rotate(240deg); }
+}

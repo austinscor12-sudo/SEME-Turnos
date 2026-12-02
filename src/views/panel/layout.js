@@ -1,14 +1,13 @@
-import { html, mount, $, delegar } from '../../utils/dom.js';
+import { html, mount, $, delegar, loader } from '../../utils/dom.js';
 import { APP_NAME, ADMIN_WHATSAPP, LINK_PAGO } from '../../config/constants.js';
 import { getSession, refrescarSesion } from '../../core/session.js';
 import { navigate } from '../../core/router.js';
 import { logout } from '../../services/auth.js';
-import { obtenerNegocio, estadoSuscripcion } from '../../services/negocios.js';
+import { obtenerNegocio, estadoSuscripcion, registrarAccesoPanel } from '../../services/negocios.js';
 import { aplicarTema } from '../../utils/tema.js';
 import { waLink } from '../../utils/whatsapp.js';
 import { mensajeError } from '../../utils/errores.js';
 import { icono } from '../../components/icons.js';
-import { loader } from '../../utils/dom.js';
 import { pantallaMensaje } from '../mensajes.js';
 
 const SECCIONES = [
@@ -40,10 +39,11 @@ export default async function panelView({ outlet, path }) {
     return;
   }
 
+  registrarAccesoPanel(negocio.id);
+
   const restaurarTema = aplicarTema(negocio.colorPrimario, `${negocio.nombre} · Panel`);
   const sub = estadoSuscripcion(negocio);
 
-  // Suscripción vencida o pausada: el panel se bloquea con instrucciones para regularizar.
   if (!sub.operativo) {
     const msg = `Hola! Quiero regularizar la suscripción de ${negocio.nombre} (${negocio.id}).`;
     pantallaMensaje(outlet, {

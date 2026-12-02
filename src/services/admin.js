@@ -1,7 +1,7 @@
 import { deleteApp, initializeApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import {
-  collection, doc, getDoc, getDocs, serverTimestamp, Timestamp, updateDoc, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, Timestamp, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import { auth, db, firebaseConfig } from '../config/firebase.js';
 import {
@@ -9,8 +9,6 @@ import {
 } from '../config/constants.js';
 import { normalizarNegocio } from './negocios.js';
 
-// Crear un usuario con la app principal te desloguearía a vos (admin).
-// Por eso se usa una instancia secundaria de Firebase solo para el alta.
 async function crearUsuarioAuth(email, clave) {
   const sec = initializeApp(firebaseConfig, `alta-${Date.now()}`);
   try {
@@ -30,12 +28,40 @@ export async function listarNegocios() {
   ]);
   const emails = new Map();
   usuarios.forEach((u) => emails.set(u.data().negocioId, u.data().email));
-  return negocios.docs
-    .map((d) => ({ ...normalizarNegocio({ id: d.id, ...d.data() }), emailDueno: emails.get(d.id) || '' }))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  const lista = await Promise.all(
+    negocios.docs.map(async (d) => {
+      const base = normalizarNegocio({ id: d.id, ...d.data() });
+      const [servSnap, turnSnap] = await Promise.all([
+        getDocs(collection(db, 'negocios', d.id, 'servicios')),
+        getDocs(collection(db, 'negocios', d.id, 'turnos')),
+      ]);
+      let turnosWeb = 0;
+      let turnosPanel = 0;
+      turnSnap.forEach((t) => {
+        if (t.data().origen === 'panel') turnosPanel += 1;
+        else turnosWeb += 1;
+      });
+      return {
+        ...base,
+        emailDueno: emails.get(d.id) || '',
+        uso: {
+          servicios: servSnap.size,
+          turnosTotal: turnSnap.size,
+          turnosWeb,
+          turnosPanel,
+          ultimoAcceso: d.data().ultimoAcceso?.toDate?.() ?? null,
+        },
+      };
+    })
+  );
+
+  return lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-export async function altaNegocio({ slug, nombre, rubro, whatsapp, email, clave, dias, ejemplo }) {
+export async function altaNegocio({
+  slug, nombre, rubro, whatsapp, email, clave, dias, ejemplo, esPrueba, montoCobrado, acuerdo,
+}) {
   if (SLUGS_RESERVADOS.includes(slug)) throw new Error('Ese link está reservado por el sistema');
   if ((await getDoc(doc(db, 'negocios', slug))).exists()) throw new Error('Ya existe un negocio con ese link');
 
@@ -48,11 +74,16 @@ export async function altaNegocio({ slug, nombre, rubro, whatsapp, email, clave,
     whatsapp,
     direccion: '',
     descripcion: '',
+    logoUrl: '',
+    portadaUrl: '',
     colorPrimario: COLOR_DEFAULT,
     config: CONFIG_DEFAULT,
     diasCerrados: [],
     ownerUid: uid,
     estado: 'activo',
+    esPrueba: Boolean(esPrueba),
+    montoCobrado: montoCobrado !== '' && montoCobrado !== null ? Number(montoCobrado) : '',
+    acuerdo: (acuerdo || '').trim(),
     vencimiento: Timestamp.fromDate(new Date(Date.now() + dias * 86400000)),
     creadoEn: serverTimestamp(),
   });
@@ -78,9 +109,32 @@ export async function altaNegocio({ slug, nombre, rubro, whatsapp, email, clave,
   return { uid, slug };
 }
 
+export const actualizarAcuerdoNegocio = (id, { esPrueba, montoCobrado, acuerdo }) =>
+  updateDoc(doc(db, 'negocios', id), {
+    esPrueba: Boolean(esPrueba),
+    montoCobrado: montoCobrado !== '' && montoCobrado !== null ? Number(montoCobrado) : '',
+    acuerdo: (acuerdo || '').trim(),
+  });
+
+export async function eliminarNegocio(negocio) {
+  const subs = ['servicios', 'profesionales', 'turnos', 'ocupados'];
+  for (const sub of subs) {
+    const snap = await getDocs(collection(db, 'negocios', negocio.id, sub));
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = writeBatch(db);
+      docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  }
+  await deleteDoc(doc(db, 'negocios', negocio.id));
+  if (negocio.ownerUid) {
+    await deleteDoc(doc(db, 'usuarios', negocio.ownerUid));
+  }
+}
+
 export const cambiarEstadoNegocio = (id, estado) => updateDoc(doc(db, 'negocios', id), { estado });
 
-// Suma días desde hoy o desde el vencimiento actual (lo que sea mayor) y reactiva.
 export async function extenderSuscripcion(negocio, dias) {
   const actual = negocio.vencimiento?.toDate?.() ?? new Date(0);
   const base = actual > new Date() ? actual : new Date();

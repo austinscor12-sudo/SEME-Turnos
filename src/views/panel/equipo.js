@@ -7,8 +7,8 @@ import { mensajeError } from '../../utils/errores.js';
 import { openModal, confirmar } from '../../components/modal.js';
 import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
+import { seleccionarImagen } from '../../utils/imagenes.js';
 
-// "Lun a Vie 09:00-13:00 y 16:00-20:00 · Sáb 09:00-13:00"
 function resumenHorarios(h = {}) {
   const firma = (n) => (h[n] || []).map((r) => `${r.desde}-${r.hasta}`).join(' y ');
   const grupos = [];
@@ -52,11 +52,13 @@ export default async function equipo({ el, negocio }) {
   function pintar() {
     const nombreServ = (id) => servicios.find((s) => s.id === id)?.nombre;
     mount(el, html`
-      <div class="page-head"><div><h1>Equipo</h1><p>Quiénes atienden y en qué horarios.</p></div>
+      <div class="page-head"><div><h1>Equipo</h1><p>Quiénes atienden (o espacios disponibles) y en qué horarios.</p></div>
         <button class="btn btn-primary" type="button" data-action="nuevo">${icono('plus')}Nuevo profesional</button></div>
       ${lista.length ? html`<div class="lista">${lista.map((p) => html`
         <article class="item ${p.activo === false ? 'cancelado' : ''}">
-          <span class="avatar" style="background:var(--accent-soft);color:var(--accent);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none">${iniciales(p.nombre)}</span>
+          ${p.fotoUrl
+            ? html`<img src="${p.fotoUrl}" alt="${p.nombre}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1px solid var(--line);flex:none" />`
+            : html`<span class="avatar" style="background:var(--accent-soft);color:var(--accent);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none">${iniciales(p.nombre)}</span>`}
           <div class="cuerpo">
             <strong>${p.nombre}</strong>
             <span class="muted small">${resumenHorarios(p.horarios)}</span>
@@ -79,11 +81,21 @@ export default async function equipo({ el, negocio }) {
 
   const formulario = (p = {}) => {
     const h = p.id ? p.horarios || {} : HORARIO_DEFAULT;
+    let fotoUrl = p.fotoUrl || '';
     return openModal({
       title: p.id ? 'Editar profesional' : 'Nuevo profesional',
       wide: true,
       content: String(html`
-        <div class="field"><label>Nombre</label><input class="input" name="nombre" maxlength="80" value="${p.nombre || ''}" /></div>
+        <div class="row">
+          <div class="field"><label>Nombre</label><input class="input" name="nombre" maxlength="80" value="${p.nombre || ''}" placeholder="Ej: Camila / Lucas / Box 1" /></div>
+          <div class="field"><span class="label">Foto (opcional)</span>
+            <div style="display:flex;align-items:center;gap:10px">
+              <img id="prev-prof" src="${fotoUrl}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line);display:${fotoUrl ? 'block' : 'none'}" />
+              <button class="btn btn-secondary btn-sm" type="button" id="btn-foto-prof">Elegir de galería</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btn-quitar-prof" style="display:${fotoUrl ? 'inline-flex' : 'none'}">Quitar</button>
+            </div>
+          </div>
+        </div>
         <div class="field"><span class="label">Servicios que realiza</span>
           ${servicios.length ? html`<div class="checks-grid">${servicios.map((s) => html`<label class="check"><input type="checkbox" name="servicios" value="${s.id}" ${si((p.serviciosIds || []).includes(s.id), 'checked')} />${s.nombre}</label>`)}</div>`
             : html`<p class="hint">Primero cargá servicios en la sección Servicios.</p>`}</div>
@@ -102,6 +114,23 @@ export default async function equipo({ el, negocio }) {
           })}</div></div>
         <label class="check"><input type="checkbox" name="activo" ${si(p.activo !== false, 'checked')} />Aparece en la página de reservas</label>`),
       onMount: (dlg) => {
+        const prev = dlg.querySelector('#prev-prof');
+        const quitar = dlg.querySelector('#btn-quitar-prof');
+        dlg.querySelector('#btn-foto-prof').addEventListener('click', async () => {
+          const img = await seleccionarImagen({ maxAncho: 300, maxAlto: 300, calidad: 0.82 });
+          if (img) {
+            fotoUrl = img;
+            prev.src = img;
+            prev.style.display = 'block';
+            quitar.style.display = 'inline-flex';
+          }
+        });
+        quitar.addEventListener('click', () => {
+          fotoUrl = '';
+          prev.style.display = 'none';
+          quitar.style.display = 'none';
+        });
+
         dlg.querySelectorAll('[data-dia]').forEach((c) => c.addEventListener('change', () => {
           const caja = dlg.querySelector(`[data-rangos="${c.dataset.dia}"]`);
           caja.dataset.off = String(!c.checked);
@@ -116,7 +145,7 @@ export default async function equipo({ el, negocio }) {
         const nombre = String(fd.get('nombre') || '').trim();
         if (nombre.length < 2) throw new Error('Ingresá el nombre del profesional');
         const horarios = leerHorarios(fd);
-        await guardarProfesional(nid, { id: p.id, nombre, serviciosIds: fd.getAll('servicios'), horarios, activo: !!fd.get('activo') });
+        await guardarProfesional(nid, { id: p.id, nombre, fotoUrl, serviciosIds: fd.getAll('servicios'), horarios, activo: !!fd.get('activo') });
         toast(p.id ? 'Profesional actualizado' : 'Profesional creado');
         return true;
       },

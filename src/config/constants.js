@@ -1,5 +1,3 @@
-// Todo lo que sea "configuración del producto" vive acá.
-
 export const APP_NAME = 'SEME Turnos';
 export const BRAND_OWNER = 'SEME STUDIO';
 export const LEGAL_CIUDAD = 'Corrientes, Argentina';
@@ -7,13 +5,14 @@ export const LEGAL_EMAIL = import.meta.env.VITE_LEGAL_EMAIL || 'contacto@semestu
 export const ADMIN_WHATSAPP = import.meta.env.VITE_ADMIN_WHATSAPP || '';
 export const LINK_PAGO = import.meta.env.VITE_LINK_PAGO || '';
 
-// Rutas del sistema: no se pueden usar como link de un negocio.
+// Se activa automáticamente en diciembre (mes 11 en JS).
+export const MODO_NAVIDAD = new Date().getMonth() === 11;
+
 export const SLUGS_RESERVADOS = [
   'login', 'panel', 'admin', 'terminos', 'privacidad',
   'assets', 'api', 'app', 'www', 'favicon.svg', 'robots.txt', 'sitemap.xml', '404',
 ];
 
-// Orden de visualización: lunes a domingo. `n` coincide con Date.getDay().
 export const DIAS = [
   { n: 1, corto: 'Lun', largo: 'Lunes' },
   { n: 2, corto: 'Mar', largo: 'Martes' },
@@ -34,9 +33,9 @@ export const ESTADOS_TURNO = {
 export const COLOR_DEFAULT = '#136f63';
 
 export const CONFIG_DEFAULT = {
-  intervaloMin: 30, // grilla de horarios
-  anticipacionHoras: 2, // mínimo de anticipación para reservar
-  diasMaxAnticipacion: 30, // hasta cuántos días adelante se puede reservar
+  intervaloMin: 30,
+  anticipacionHoras: 2,
+  diasMaxAnticipacion: 30,
 };
 
 export const HORARIO_DEFAULT = {
@@ -48,8 +47,15 @@ export const HORARIO_DEFAULT = {
   6: [{ desde: '09:00', hasta: '13:00' }],
 };
 
-// Rubros: el producto es el mismo, cambian los servicios de ejemplo.
 export const RUBROS = {
+  estetica: {
+    label: 'Estética, uñas y pestañas',
+    servicios: [
+      { nombre: 'Uñas semipermanentes', duracionMin: 60, precio: 15000 },
+      { nombre: 'Perfilado y laminado de cejas', duracionMin: 45, precio: 11000 },
+      { nombre: 'Lifting / Extensión de pestañas', duracionMin: 90, precio: 22000 },
+    ],
+  },
   barberia: {
     label: 'Barbería',
     servicios: [
@@ -61,17 +67,32 @@ export const RUBROS = {
   peluqueria: {
     label: 'Peluquería',
     servicios: [
-      { nombre: 'Corte', duracionMin: 30, precio: 10000 },
-      { nombre: 'Brushing', duracionMin: 60, precio: 9000 },
-      { nombre: 'Color', duracionMin: 90, precio: 28000 },
+      { nombre: 'Corte y lavado', duracionMin: 45, precio: 12000 },
+      { nombre: 'Brushing / Nutrición', duracionMin: 60, precio: 14000 },
+      { nombre: 'Color / Balayage', duracionMin: 120, precio: 35000 },
     ],
   },
-  estetica: {
-    label: 'Estética',
+  consultorio: {
+    label: 'Consultorio / Bienestar',
     servicios: [
-      { nombre: 'Perfilado de cejas', duracionMin: 30, precio: 7000 },
-      { nombre: 'Uñas semipermanentes', duracionMin: 60, precio: 15000 },
-      { nombre: 'Pestañas', duracionMin: 90, precio: 22000 },
+      { nombre: 'Consulta inicial', duracionMin: 45, precio: 18000 },
+      { nombre: 'Sesión de seguimiento', duracionMin: 30, precio: 15000 },
+      { nombre: 'Masaje descontracturante', duracionMin: 60, precio: 20000 },
+    ],
+  },
+  mascotas: {
+    label: 'Peluquería canina / Veterinaria',
+    servicios: [
+      { nombre: 'Baño y corte (perro chico)', duracionMin: 60, precio: 16000 },
+      { nombre: 'Baño y corte (perro mediano/grande)', duracionMin: 90, precio: 22000 },
+      { nombre: 'Consulta general', duracionMin: 30, precio: 14000 },
+    ],
+  },
+  canchas: {
+    label: 'Canchas / Alquiler por hora',
+    servicios: [
+      { nombre: 'Turno 1 hora', duracionMin: 60, precio: 20000 },
+      { nombre: 'Turno 1 hora y media', duracionMin: 90, precio: 28000 },
     ],
   },
   otro: { label: 'Otro rubro', servicios: [] },

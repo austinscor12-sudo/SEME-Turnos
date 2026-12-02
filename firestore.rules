@@ -58,7 +58,6 @@ service cloud.firestore {
     }
 
     // ---------- administradores y perfiles ----------
-    // Para dar de alta un admin: crear a mano el doc admins/{uid} desde la consola de Firebase.
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
@@ -71,14 +70,14 @@ service cloud.firestore {
 
     // ---------- negocios ----------
     match /negocios/{nid} {
-      allow get: if true;        // la página pública necesita leer el negocio por su link
-      allow list: if isAdmin();  // nadie puede listar todos los negocios
+      allow get: if true;
+      allow list: if isAdmin();
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
         || (isOwner(nid)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                  'nombre', 'rubro', 'whatsapp', 'direccion', 'descripcion',
-                 'colorPrimario', 'config', 'diasCerrados'
+                 'colorPrimario', 'logoUrl', 'portadaUrl', 'config', 'diasCerrados', 'ultimoAcceso'
                ]));
 
       match /servicios/{sid} {
@@ -91,8 +90,6 @@ service cloud.firestore {
         allow write: if isAdmin() || isOwner(nid);
       }
 
-      // Casilleros ocupados: públicos (no contienen datos personales).
-      // Solo se pueden crear (nunca pisar) => evita dobles reservas.
       match /ocupados/{oid} {
         allow read: if true;
         allow create: if operativo(nid) && ocupadoValido(oid, request.resource.data);
@@ -100,7 +97,6 @@ service cloud.firestore {
         allow delete: if isAdmin() || isOwner(nid);
       }
 
-      // Turnos: contienen nombre y teléfono => solo los ve el dueño del negocio.
       match /turnos/{tid} {
         allow read: if isAdmin() || isOwner(nid);
         allow create: if operativo(nid) && turnoValido(request.resource.data);

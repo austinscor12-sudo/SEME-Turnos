@@ -1,4 +1,4 @@
-import { html, mount, delegar, si, loader, $ } from '../../utils/dom.js';
+import { html, mount, delegar, si, loader } from '../../utils/dom.js';
 import { obtenerNegocio, estadoSuscripcion } from '../../services/negocios.js';
 import { listarServicios, listarProfesionales } from '../../services/catalogo.js';
 import { cargarOcupados, crearReserva } from '../../services/turnos.js';
@@ -45,8 +45,14 @@ export default async function reservaView({ params, outlet }) {
   const sub = estadoSuscripcion(negocio);
   const cabecera = html`
     <header class="pub-head">
-      <h1>${negocio.nombre}</h1>
-      ${negocio.descripcion ? html`<p class="desc">${negocio.descripcion}</p>` : ''}
+      ${negocio.portadaUrl ? html`<div class="pub-cover"><img src="${negocio.portadaUrl}" alt="Portada de ${negocio.nombre}" /></div>` : ''}
+      <div class="pub-title-row">
+        ${negocio.logoUrl ? html`<img class="pub-logo" src="${negocio.logoUrl}" alt="Logo de ${negocio.nombre}" />` : ''}
+        <div>
+          <h1>${negocio.nombre}</h1>
+          ${negocio.descripcion ? html`<p class="desc">${negocio.descripcion}</p>` : ''}
+        </div>
+      </div>
       <div class="meta">
         ${negocio.direccion ? html`<span>${icono('pin', 16)}${negocio.direccion}</span>` : ''}
         ${negocio.whatsapp ? html`<a href="${waLink(negocio.whatsapp)}" target="_blank" rel="noopener">${icono('phone', 16)}Escribinos por WhatsApp</a>` : ''}
@@ -90,10 +96,10 @@ export default async function reservaView({ params, outlet }) {
   const hoy = hoyISO();
   const dias = Array.from({ length: negocio.config.diasMaxAnticipacion + 1 }, (_, i) => sumarDias(hoy, i));
 
-  /* ---------- vistas de cada paso ---------- */
   const vistaServicio = () => serviciosVisibles.length
     ? html`<div class="opciones">${serviciosVisibles.map((s) => html`
         <button class="opcion" type="button" data-action="servicio" data-id="${s.id}">
+          ${s.fotoUrl ? html`<img class="srv-thumb" src="${s.fotoUrl}" alt="${s.nombre}" />` : ''}
           <span class="grow"><span class="titulo">${s.nombre}</span><span class="sub">${duracionTexto(s.duracionMin)}</span></span>
           <span class="precio">${moneda(s.precio)}</span>
         </button>`)}</div>`
@@ -105,7 +111,10 @@ export default async function reservaView({ params, outlet }) {
       ${lista.length > 1 ? html`<button class="opcion" type="button" data-action="profesional" data-id="any">
         <span class="avatar">${icono('users', 20)}</span><span class="grow"><span class="titulo">Sin preferencia</span><span class="sub">El primer horario disponible</span></span></button>` : ''}
       ${lista.map((p) => html`<button class="opcion" type="button" data-action="profesional" data-id="${p.id}">
-        <span class="avatar">${iniciales(p.nombre)}</span><span class="grow"><span class="titulo">${p.nombre}</span></span></button>`)}
+        ${p.fotoUrl
+          ? html`<img class="avatar-img" src="${p.fotoUrl}" alt="${p.nombre}" />`
+          : html`<span class="avatar">${iniciales(p.nombre)}</span>`}
+        <span class="grow"><span class="titulo">${p.nombre}</span></span></button>`)}
     </div>`;
   };
 
@@ -175,7 +184,7 @@ export default async function reservaView({ params, outlet }) {
     if (st.profId && st.paso !== 'profesional') resumen.push(st.profId === 'any' ? 'Sin preferencia' : profNombre(st.profId));
     if (st.fecha && st.hora !== null && st.paso === 'datos') resumen.push(`${fechaLarga(st.fecha)} · ${minAHora(st.hora)} hs`);
 
-    const titulos = { servicio: '¿Qué te querés hacer?', profesional: '¿Con quién?', fecha: 'Elegí día y horario', datos: 'Últimos datos' };
+    const titulos = { servicio: '¿Qué servicio querés reservar?', profesional: '¿Con quién te atendés?', fecha: 'Elegí día y horario', datos: 'Últimos datos' };
     const cuerpo = { servicio: vistaServicio, profesional: vistaProfesional, fecha: vistaFecha, datos: vistaDatos }[st.paso]();
 
     mount(root, html`
@@ -211,7 +220,6 @@ export default async function reservaView({ params, outlet }) {
     render();
   }
 
-  // Con "sin preferencia" se asigna el profesional con menos turnos ese día.
   const asignarProfesional = (inicioMin) => {
     const opcion = opcionesHora().find((h) => h.inicioMin === inicioMin);
     if (!opcion) return null;
