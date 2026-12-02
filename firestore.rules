@@ -15,13 +15,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/negocios/$(nid)).data.ownerUid == request.auth.uid;
     }
 
-    // Un negocio acepta reservas solo si está activo y su suscripción no venció.
     function operativo(nid) {
       let n = get(/databases/$(database)/documents/negocios/$(nid)).data;
       return n.estado == 'activo' && n.vencimiento > request.time;
     }
 
     function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function textoOpcional(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
 
     function ocupadoValido(oid, d) {
       return d.keys().hasOnly(['profesionalId', 'fecha', 'slotMin', 'turnoId'])
@@ -50,11 +50,44 @@ service cloud.firestore {
         && texto(d.profesionalId, 1, 40) && texto(d.profesionalNombre, 1, 80)
         && texto(d.clienteNombre, 2, 80) && texto(d.clienteTelefono, 8, 25)
         && texto(d.fecha, 10, 10)
-        && d.precio is number && d.precio >= 0
+        && d.precio is number && d.precio >= 0 && d.precio <= 10000000
         && d.duracionMin is int && d.duracionMin > 0 && d.duracionMin <= 600
-        && d.inicioMin is int && d.finMin is int && d.finMin > d.inicioMin && d.finMin <= 1440
+        && d.inicioMin is int && d.inicioMin >= 0 && d.finMin is int && d.finMin > d.inicioMin && d.finMin <= 1440
         && d.ocupadosIds is list && d.ocupadosIds.size() >= 1 && d.ocupadosIds.size() <= 40
         && d.creadoEn == request.time;
+    }
+
+    function servicioValido(d) {
+      return d.keys().hasOnly(['nombre', 'duracionMin', 'precio', 'fotoUrl', 'activo', 'creadoEn', 'actualizadoEn'])
+        && texto(d.nombre, 2, 80)
+        && d.duracionMin is int && d.duracionMin >= 5 && d.duracionMin <= 480
+        && d.precio is number && d.precio >= 0 && d.precio <= 10000000
+        && textoOpcional(d, 'fotoUrl', 180000)
+        && (!('activo' in d) || d.activo is bool);
+    }
+
+    function profesionalValido(d) {
+      return d.keys().hasOnly(['nombre', 'fotoUrl', 'serviciosIds', 'horarios', 'activo', 'creadoEn', 'actualizadoEn'])
+        && texto(d.nombre, 2, 80)
+        && textoOpcional(d, 'fotoUrl', 180000)
+        && d.serviciosIds is list && d.serviciosIds.size() <= 50
+        && d.horarios is map
+        && (!('activo' in d) || d.activo is bool);
+    }
+
+    function negocioUpdateValido(d, prev) {
+      return d.diff(prev).affectedKeys().hasOnly([
+          'nombre', 'rubro', 'whatsapp', 'direccion', 'descripcion',
+          'colorPrimario', 'logoUrl', 'portadaUrl', 'config', 'diasCerrados', 'ultimoAcceso'
+        ])
+        && texto(d.nombre, 2, 60)
+        && textoOpcional(d, 'whatsapp', 25)
+        && textoOpcional(d, 'direccion', 120)
+        && textoOpcional(d, 'descripcion', 250)
+        && textoOpcional(d, 'colorPrimario', 20)
+        && textoOpcional(d, 'logoUrl', 200000)
+        && textoOpcional(d, 'portadaUrl', 350000)
+        && d.diasCerrados is list && d.diasCerrados.size() <= 120;
     }
 
     // ---------- administradores y perfiles ----------
@@ -73,21 +106,18 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isAdmin();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin()
-        || (isOwner(nid)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                 'nombre', 'rubro', 'whatsapp', 'direccion', 'descripcion',
-                 'colorPrimario', 'logoUrl', 'portadaUrl', 'config', 'diasCerrados', 'ultimoAcceso'
-               ]));
+      allow update: if isAdmin() || (isOwner(nid) && negocioUpdateValido(request.resource.data, resource.data));
 
       match /servicios/{sid} {
         allow read: if true;
-        allow write: if isAdmin() || isOwner(nid);
+        allow create, update: if isAdmin() || (isOwner(nid) && servicioValido(request.resource.data));
+        allow delete: if isAdmin() || isOwner(nid);
       }
 
       match /profesionales/{pid} {
         allow read: if true;
-        allow write: if isAdmin() || isOwner(nid);
+        allow create, update: if isAdmin() || (isOwner(nid) && profesionalValido(request.resource.data));
+        allow delete: if isAdmin() || isOwner(nid);
       }
 
       match /ocupados/{oid} {
