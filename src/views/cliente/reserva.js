@@ -9,6 +9,7 @@ import { waLink } from '../../utils/whatsapp.js';
 import { aplicarTema } from '../../utils/tema.js';
 import { mensajeError } from '../../utils/errores.js';
 import { validarNombre, validarTelefono } from '../../utils/validators.js';
+import { registrarReservaExitosa, verificarLimiteReserva } from '../../utils/antispam.js';
 import { icono } from '../../components/icons.js';
 import { toast } from '../../components/toast.js';
 import { APP_NAME } from '../../config/constants.js';
@@ -79,7 +80,7 @@ export default async function reservaView({ params, outlet }) {
 
   const st = {
     paso: 'servicio', servicio: null, profId: null, fecha: null, hora: null, profAsignado: null,
-    ocupados: new Map(), cargando: false, enviando: false, error: '', cliente: recordado(), listo: null,
+    ocupados: new Map(), cargando: false, enviando: false, error: '', cliente: recordado(), trampa: '', listo: null,
   };
   let ticket = 0;
   const root = document.createElement('div');
@@ -144,6 +145,10 @@ export default async function reservaView({ params, outlet }) {
 
   const vistaDatos = () => html`
     <form id="form-datos" novalidate>
+      <div style="position:absolute;left:-9999px;opacity:0;pointer-events:none" aria-hidden="true">
+        <label for="sitio_web">Dejar vacío</label>
+        <input id="sitio_web" name="sitio_web" type="text" tabindex="-1" autocomplete="off" value="${st.trampa}" />
+      </div>
       <div class="field"><label for="nombre">Nombre y apellido</label><input class="input" id="nombre" name="nombre" autocomplete="name" value="${st.cliente.nombre}" maxlength="80" /></div>
       <div class="field"><label for="telefono">Teléfono / WhatsApp</label><input class="input" id="telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="3794 123456" value="${st.cliente.telefono}" maxlength="25" />
         <span class="hint">Sin 0 ni 15. Lo usamos solo para confirmar tu turno.</span></div>
@@ -228,9 +233,12 @@ export default async function reservaView({ params, outlet }) {
 
   async function confirmarReserva() {
     if (st.enviando) return;
+    if (st.trampa.trim()) return;
+
+    const errLimite = verificarLimiteReserva();
     const errNombre = validarNombre(st.cliente.nombre);
     const errTel = validarTelefono(st.cliente.telefono);
-    st.error = errNombre || errTel;
+    st.error = errLimite || errNombre || errTel;
     if (st.error) { render(); return; }
 
     const profId = st.profId === 'any' ? st.profAsignado : st.profId;
@@ -240,6 +248,7 @@ export default async function reservaView({ params, outlet }) {
         negocio, servicio: st.servicio, profesional: profesionales.find((p) => p.id === profId),
         fecha: st.fecha, inicioMin: st.hora, cliente: st.cliente,
       });
+      registrarReservaExitosa();
       recordar(st.cliente);
       st.listo = { servicio: st.servicio, fecha: st.fecha, inicioMin: st.hora, profId, cliente: { ...st.cliente } };
       st.enviando = false;
@@ -288,6 +297,7 @@ export default async function reservaView({ params, outlet }) {
   root.addEventListener('input', (e) => {
     if (e.target.name === 'nombre') st.cliente.nombre = e.target.value;
     if (e.target.name === 'telefono') st.cliente.telefono = e.target.value;
+    if (e.target.name === 'sitio_web') st.trampa = e.target.value;
   });
   root.addEventListener('submit', (e) => { e.preventDefault(); confirmarReserva(); });
 
